@@ -28,7 +28,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p site/pool/main/s/science
-          gh release download "${GITHUB_REF_NAME}" \
+          gh release download \
             --repo "${GITHUB_REPOSITORY}" \
             --pattern "science.deb" \
             --dir site/pool/main/s/science
