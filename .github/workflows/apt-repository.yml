@@ -21,7 +21,7 @@ jobs:
       - name: Install repository tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y dpkg-dev apt-utils
+          sudo apt-get install -y dpkg-dev apt-utils gnupg
 
       - name: Download Science release package
         env:
@@ -40,6 +40,29 @@ jobs:
             > site/dists/stable/main/binary-amd64/Packages
           gzip -9 -k site/dists/stable/main/binary-amd64/Packages
           apt-ftparchive release site/dists/stable > site/dists/stable/Release
+
+      - name: Sign repository metadata
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          APT_SIGNING_PASSPHRASE: ${{ secrets.APT_SIGNING_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "$APT_SIGNING_KEY"
+          test -n "$APT_SIGNING_PASSPHRASE"
+          export GNUPGHOME="$RUNNER_TEMP/science-gnupg"
+          mkdir -m 700 -p "$GNUPGHOME"
+          printf '%s' "$APT_SIGNING_KEY" | gpg --batch --import
+          gpg --batch --export 9EAF7D8E6AC7A095 > site/science-archive-keyring.gpg
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase "$APT_SIGNING_PASSPHRASE" \
+            --local-user 9EAF7D8E6AC7A095 \
+            --clearsign --output site/dists/stable/InRelease \
+            site/dists/stable/Release
+          gpg --batch --yes --pinentry-mode loopback \
+            --passphrase "$APT_SIGNING_PASSPHRASE" \
+            --local-user 9EAF7D8E6AC7A095 \
+            --armor --detach-sign --output site/dists/stable/Release.gpg \
+            site/dists/stable/Release
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
